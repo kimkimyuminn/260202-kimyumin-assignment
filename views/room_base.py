@@ -3,7 +3,7 @@
 import streamlit as st
 
 
-def render_room(room, repo) -> None:
+def render_room(room, repo=None) -> None:
     meta = room.meta
     st.button("← 방 지도로", key="room_map", on_click=_go_to_map)
     st.title(f"{meta['theme']} {meta['name']}")

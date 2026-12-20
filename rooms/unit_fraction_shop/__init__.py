@@ -7,6 +7,8 @@ import streamlit as st
 
 from components.unit_block_board import unit_block_board
 from core.models import validate_creation
+from core.activity import record_activity
+from core.share_code import encode_share_code, decode_share_code
 from rooms.base import Room
 from rooms.unit_fraction_shop.problems import (
     generate_problem,
@@ -63,7 +65,7 @@ class UnitFractionShop(Room):
             st.session_state[key] = min(3, st.session_state[key] + 1)
         return st.session_state[key]
 
-    def render_explore(self, repo):
+    def render_explore(self, repo=None):
         st.write("조각을 하나씩 올려 보세요.")
         n = st.slider("n", 2, 10, st.session_state.get("unit_explore_n", 4), 1,
                       key="unit_explore_n")
@@ -80,16 +82,14 @@ class UnitFractionShop(Room):
             st.success("전체 케이크(1)가 완성!")
         st.caption("1/n 조각이 몇 개 모이면 어떤 분수가 될까요?")
         if st.button("탐구 기록 남기기", key="unit_explore_save", use_container_width=True):
-            repo.save_log({
-                "student_id": st.session_state.student["id"],
-                "room_id": self.meta["id"], "mode": "explore",
-                "problem_id": None, "submitted_answer": {"n": n, "placed": placed},
-                "is_correct": True, "attempt_no": 1, "hints_used": 0,
-                "duration_sec": 0, "misconception_tags": [],
-            })
+            record_activity(
+                room=self.meta["id"], mode="explore", problem_id=None,
+                submitted_answer={"n": n, "placed": placed},
+                is_correct=True,
+            )
             st.success("탐구했어요!")
 
-    def render_create(self, repo):
+    def render_create(self, repo=None):
         st.write("나만의 케이크 레시피를 만들어 보세요.")
         n = st.slider("단위분수의 크기 n", 2, 10, st.session_state.get("unit_create_n", 4), 1,
                       key="unit_create_n")
@@ -98,27 +98,21 @@ class UnitFractionShop(Room):
         if isinstance(result, dict):
             k = result.get("placed", k)
         title = st.text_input("레시피 이름", value="내 케이크 레시피")
-        if st.button("레시피 저장", use_container_width=True):
-            student = st.session_state.student
+        if st.button("공유 코드 만들기", use_container_width=True):
             data = {
                 "schema_version": 1, "room": self.meta["id"], "title": title.strip(),
                 "payload": {"n": int(n), "k": int(k)},
-                "author_student_id": student["id"], "class_code": student["class_code"],
             }
-            valid, reason = validate_creation(data, student["id"], student["class_code"])
+            valid, reason = validate_creation(data)
             if not valid:
                 st.warning(reason)
                 return
-            repo.save_creation({
-                "student_id": student["id"], "class_code": student["class_code"],
-                "room_id": self.meta["id"], "payload": data["payload"],
-                "title": data["title"], "is_hidden": False,
-            })
-            st.success("레시피를 저장했어요!")
+            code = encode_share_code(data)
+            st.success("레시피 공유 코드를 만들었어요!")
+            st.code(code)
 
     def render_solve(self, repo):
         difficulty = self._difficulty()
-        student = st.session_state.student
         fixed = load_fixed_problems()
         if "unit_problem" not in st.session_state:
             pool = [p for p in fixed if p["difficulty"] in {
@@ -154,11 +148,19 @@ class UnitFractionShop(Room):
             answer["chosen"] = chosen
             answer["wrong_unit_fraction"] = any(card.startswith("2/") or "/" in card and not card.startswith("1/") for card in chosen)
         elif kind == "friend_recipe":
-            creations = repo.list_creations(student["class_code"], self.meta["id"])
-            if not creations:
-                st.info("먼저 만들기에서 레시피를 저장해 보세요.")
+            code = st.text_input("친구 공유 코드 붙여넣기", key="unit_friend_code")
+            if not code:
+                st.info("공유 코드를 넣어 친구 레시피를 풀어 보세요.")
                 return
-            chosen = st.selectbox("친구 레시피", creations, format_func=lambda item: item["title"])
+            try:
+                chosen = decode_share_code(code)
+                valid, reason = validate_creation(chosen)
+                if not valid or chosen.get("room") != self.meta["id"]:
+                    st.warning(reason if not valid else "단위분수 가게 작품 코드가 아니에요.")
+                    return
+            except ValueError as error:
+                st.warning(str(error))
+                return
             payload = chosen["payload"]
             n, k = int(payload["n"]), int(payload["k"])
             answer["numerator"] = st.number_input("분자", 0, n, 0, 1, key="friend_unit_num")
@@ -168,12 +170,12 @@ class UnitFractionShop(Room):
         if st.button("확인하기", use_container_width=True, key="unit_submit"):
             correct, tags = grade_unit(problem, answer)
             hints = st.session_state.get("hints_unit_fraction_shop", 0)
-            repo.save_log({
-                "student_id": student["id"], "room_id": self.meta["id"], "mode": "solve",
-                "problem_id": problem["id"], "submitted_answer": answer,
-                "is_correct": correct, "attempt_no": st.session_state.get("unit_attempt", 1),
-                "hints_used": hints, "duration_sec": 0, "misconception_tags": tags,
-            })
+            record_activity(
+                room=self.meta["id"], mode="solve", problem_id=problem["id"],
+                submitted_answer=answer, is_correct=correct,
+                attempt_no=st.session_state.get("unit_attempt", 1),
+                hints_used=hints, misconception_tags=tags,
+            )
             if correct:
                 st.session_state.unit_attempt = 1
                 st.success("정답이에요!")

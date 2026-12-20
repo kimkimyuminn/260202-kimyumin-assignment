@@ -1,5 +1,4 @@
 from core.models import validate_creation
-from core.security import hash_pin, verify_pin
 
 
 def creation():
@@ -20,17 +19,8 @@ def test_creation_rejects_bad_piece_index():
     assert not validate_creation(data, "student-1", "ABC234")[0]
 
 
-def test_creation_rejects_wrong_author():
-    assert not validate_creation(creation(), "other", "ABC234")[0]
 
 
-def test_pin_hash_is_salted_and_verifiable():
-    first, salt = hash_pin("0427")
-    other, other_salt = hash_pin("0427")
-    assert first != other
-    assert salt != other_salt
-    assert verify_pin("0427", first, salt)
-    assert not verify_pin("1234", first, salt)
 
 
 def test_fraction_workshop_creation_payload():

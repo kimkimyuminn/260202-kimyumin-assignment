@@ -7,6 +7,8 @@ import streamlit as st
 
 from components.fraction_board import fraction_board
 from core.models import validate_creation
+from core.activity import record_activity
+from core.share_code import encode_share_code, decode_share_code
 from rooms.base import Room
 from rooms.fraction_workshop.problems import (
     generate_problem,
@@ -68,7 +70,7 @@ class FractionWorkshop(Room):
             st.session_state[key] = min(3, st.session_state[key] + 1)
         return st.session_state[key]
 
-    def render_explore(self, repo):
+    def render_explore(self, repo=None):
         st.write("조각을 눌러 칠해 보세요. 점수와 정오 판정은 없어요.")
         shape = st.radio("전체 모양", ["circle", "rectangle", "star", "hexagon"],
                          horizontal=True,
@@ -108,19 +110,18 @@ class FractionWorkshop(Room):
         st.caption("조각 수를 바꿔도 칠한 개수가 유지되는지 살펴볼까요?")
         if st.button("탐구 기록 남기기", use_container_width=True):
             elapsed = int(time.time() - st.session_state.pop("fraction_explore_start", time.time()))
-            repo.save_log({
-                "student_id": st.session_state.student["id"],
-                "room_id": self.meta["id"], "mode": "explore",
-                "problem_id": None, "submitted_answer": {
+            record_activity(
+                room=self.meta["id"], mode="explore", problem_id=None,
+                submitted_answer={
                     "shape": shape, "parts": parts,
                     "filled": st.session_state.fraction_workshop_filled,
                 },
-                "is_correct": True, "attempt_no": 1, "hints_used": 0,
-                "duration_sec": elapsed, "misconception_tags": [],
-            })
+                is_correct=True, attempt_no=1, hints_used=0,
+                duration_sec=elapsed,
+            )
             st.success("탐구했어요!")
 
-    def render_create(self, repo):
+    def render_create(self, repo=None):
         st.write("손님을 위한 피자 주문서를 만들어 보세요.")
         shape = st.radio("피자 모양", ["circle", "rectangle", "star", "hexagon"],
                          horizontal=True, key="fraction_create_shape",
@@ -146,27 +147,21 @@ class FractionWorkshop(Room):
             st.session_state.fraction_create_filled = sorted(set(result.get("filled", [])))
         filled = st.session_state.fraction_create_filled
         title = st.text_input("주문서 이름", value="내가 만든 피자")
-        if st.button("주문서 저장", use_container_width=True):
-            student = st.session_state.student
+        if st.button("공유 코드 만들기", use_container_width=True):
             data = {
                 "schema_version": 1, "room": self.meta["id"], "title": title.strip(),
                 "payload": {"whole": {"shape": shape, "parts": parts}, "filled": filled},
-                "author_student_id": student["id"], "class_code": student["class_code"],
             }
-            valid, reason = validate_creation(data, student["id"], student["class_code"])
+            valid, reason = validate_creation(data)
             if not valid:
                 st.warning(reason)
                 return
-            repo.save_creation({
-                "student_id": student["id"], "class_code": student["class_code"],
-                "room_id": self.meta["id"], "payload": data["payload"],
-                "title": data["title"], "is_hidden": False,
-            })
-            st.success("주문서를 저장했어요!")
+            code = encode_share_code(data)
+            st.success("주문서 공유 코드를 만들었어요!")
+            st.code(code)
 
     def render_solve(self, repo):
         difficulty = self._difficulty()
-        student = st.session_state.student
         fixed = load_fixed_problems()
         if "fraction_problem" not in st.session_state:
             pool = [p for p in fixed if p["difficulty"] in {
@@ -190,11 +185,19 @@ class FractionWorkshop(Room):
 
         answer: dict = {}
         if kind == "friend_order":
-            creations = repo.list_creations(student["class_code"], self.meta["id"])
-            if not creations:
-                st.info("먼저 만들기에서 친구 주문서를 저장해 보세요.")
+            code = st.text_input("친구 공유 코드 붙여넣기", key="fraction_friend_code")
+            if not code:
+                st.info("공유 코드를 넣어 친구 주문서를 풀어 보세요.")
                 return
-            chosen = st.selectbox("친구 주문서", creations, format_func=lambda item: item["title"])
+            try:
+                chosen = decode_share_code(code)
+                valid, reason = validate_creation(chosen)
+                if not valid or chosen.get("room") != self.meta["id"]:
+                    st.warning(reason if not valid else "분수 공방 작품 코드가 아니에요.")
+                    return
+            except ValueError as error:
+                st.warning(str(error))
+                return
             payload = chosen["payload"]
             parts = int(payload["whole"]["parts"])
             filled = len(payload["filled"])
@@ -225,12 +228,12 @@ class FractionWorkshop(Room):
         if st.button("확인하기", use_container_width=True, key="fraction_submit"):
             correct, tags = grade_fraction(problem, answer)
             hints = st.session_state.get("hints_fraction_workshop", 0)
-            repo.save_log({
-                "student_id": student["id"], "room_id": self.meta["id"], "mode": "solve",
-                "problem_id": problem["id"], "submitted_answer": answer,
-                "is_correct": correct, "attempt_no": st.session_state.get("fraction_attempt", 1),
-                "hints_used": hints, "duration_sec": 0, "misconception_tags": tags,
-            })
+            record_activity(
+                room=self.meta["id"], mode="solve", problem_id=problem["id"],
+                submitted_answer=answer, is_correct=correct,
+                attempt_no=st.session_state.get("fraction_attempt", 1),
+                hints_used=hints, misconception_tags=tags,
+            )
             if correct:
                 st.session_state.fraction_attempt = 1
                 st.success("정답이에요!")

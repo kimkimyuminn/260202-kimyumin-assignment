@@ -7,6 +7,8 @@ import streamlit as st
 from components.fraction_canvas import fraction_canvas
 from core.curriculum import is_allowed_problem
 from core.models import validate_creation
+from core.activity import record_activity
+from core.share_code import encode_share_code, decode_share_code
 from rooms.base import Room
 
 
@@ -54,50 +56,48 @@ class SampleRoom(Room):
         st.write("조각을 눌러 칠해 보세요. 점수는 없어요.")
         self._canvas()
 
-    def render_create(self, repo):
+    def render_create(self, repo=None):
         st.write("내가 만든 그림을 저장해 볼까요?")
         parts, filled = self._canvas()
         title = st.text_input("작품 이름", value="내가 만든 원")
         if st.button("작품 저장", use_container_width=True):
-            student = st.session_state.student
             data = {
                 "schema_version": 1, "room": self.meta["id"], "title": title.strip(),
                 "payload": {"whole": {"shape": "circle", "parts": parts}, "filled": filled},
-                "author_student_id": student["id"], "class_code": student["class_code"],
             }
-            valid, reason = validate_creation(data, student["id"], student["class_code"])
+            valid, reason = validate_creation(data)
             if not valid:
                 st.warning(reason)
                 return
-            try:
-                repo.save_creation({
-                    "student_id": student["id"], "class_code": student["class_code"],
-                    "room_id": self.meta["id"], "payload": data["payload"],
-                    "title": data["title"], "is_hidden": False,
-                })
-                st.success("작품을 저장했어요. 풀기에서 다시 불러올 수 있어요!")
-            except Exception:
-                st.error("저장하지 못했어요. 선생님께 알려 주세요.")
+            code = encode_share_code(data)
+            st.success("작품 공유 코드를 만들었어요!")
+            st.code(code)
+            st.caption("이 코드를 복사해서 친구에게 보내요.")
 
     def render_solve(self, repo):
-        student = st.session_state.student
-        try:
-            creations = repo.list_creations(student["class_code"], self.meta["id"])
-        except Exception:
-            st.error("작품을 가져오지 못했어요. 선생님께 알려 주세요.")
+        st.write("친구 코드로 풀기")
+        code = st.text_input("공유 코드 붙여넣기", key="sample_friend_code")
+        chosen = None
+        if code:
+            try:
+                chosen = decode_share_code(code)
+                valid, reason = validate_creation(chosen)
+                if not valid or chosen.get("room") != self.meta["id"]:
+                    st.warning(reason if not valid else "이 방의 작품 코드가 아니에요.")
+                    chosen = None
+            except ValueError as error:
+                st.warning(str(error))
+        if not chosen:
+            st.info("공유 코드를 넣으면 문제로 바꿔 볼 수 있어요.")
             return
-        if not creations:
-            st.info("먼저 만들기에서 작품을 저장해 보세요.")
-            return
-        chosen = st.selectbox("풀 작품을 골라 보세요.", creations,
-                              format_func=lambda item: item["title"])
-        parts = int(chosen["payload"]["whole"]["parts"])
-        filled = chosen["payload"].get("filled", [])
+        payload = chosen["payload"]
+        parts = int(payload["whole"]["parts"])
+        filled = payload.get("filled", [])
         st.write(f"🐻 “이 그림에서 칠한 조각은 몇 개일까?”")
         st.markdown(f"**그림**　{len(filled)}개 칠함　|　**수직선**　0 ─ ● ─ {parts}"
                     f"　|　**숫자**　? / {parts}")
         answer = st.number_input("칠한 조각 수", min_value=0, max_value=parts, step=1,
-                                 key=f"answer_{chosen['id']}")
+                                 key="answer_sample_share")
         if st.button("확인하기", use_container_width=True):
             problem = {"type": "count", "fractions": [
                 {"numerator": len(filled), "denominator": parts}]}
@@ -106,16 +106,12 @@ class SampleRoom(Room):
                 st.error(f"이 문제는 아직 낼 수 없어요. {reason}")
                 return
             correct = int(answer) == len(filled)
-            try:
-                repo.save_log({
-                    "student_id": student["id"], "room_id": self.meta["id"],
-                    "mode": "solve", "problem_id": chosen["id"],
-                    "submitted_answer": {"count": int(answer)}, "is_correct": correct,
-                    "attempt_no": 1, "hints_used": st.session_state.get("hints_sample_room", 0),
-                    "duration_sec": 0, "misconception_tags": [],
-                })
-            except Exception:
-                st.error("기록을 남기지 못했어요. 그래도 답은 살펴볼 수 있어요.")
+            record_activity(
+                room=self.meta["id"], mode="solve", problem_id=f"share-{len(filled)}-{parts}",
+                submitted_answer={"count": int(answer)}, is_correct=correct,
+                attempt_no=1, hints_used=st.session_state.get("hints_sample_room", 0),
+                misconception_tags=[],
+            )
             if correct:
                 st.success("잘 살펴봤어요! 다시 다른 작품도 풀어 볼까요?")
             else:
