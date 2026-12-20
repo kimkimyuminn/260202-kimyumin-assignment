@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" role="img" aria-label="생각하는 곰 몽글이">
+  <rect width="220" height="220" rx="50" fill="#eff7ff"/>
+  <circle cx="59" cy="58" r="32" fill="#9b694c"/><circle cx="161" cy="58" r="32" fill="#9b694c"/>
+  <circle cx="59" cy="58" r="17" fill="#f3c5a5"/><circle cx="161" cy="58" r="17" fill="#f3c5a5"/>
+  <ellipse cx="110" cy="120" rx="74" ry="70" fill="#b9825e"/><ellipse cx="110" cy="139" rx="39" ry="29" fill="#f6d5b9"/>
+  <circle cx="84" cy="108" r="6" fill="#352a2a"/><circle cx="136" cy="108" r="6" fill="#352a2a"/>
+  <ellipse cx="110" cy="128" rx="9" ry="7" fill="#352a2a"/>
+  <path d="M101 146q10-8 19 0" fill="none" stroke="#573b35" stroke-width="4" stroke-linecap="round"/>
+  <path d="M169 82q20-12 27 3-5 14-22 8" fill="#fff" stroke="#e6c877" stroke-width="3"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="여우 아바타">
+  <path d="M10 15 39 29 50 18 62 29 91 15 83 63Q76 92 50 93 23 92 17 63Z" fill="#ed9352"/>
+  <path d="M24 64q26-10 52 0-5 24-26 24T24 64Z" fill="#fff0d6"/>
+  <circle cx="37" cy="52" r="4"/><circle cx="63" cy="52" r="4"/><path d="m46 65 8 0-4 5z" fill="#704d3f"/>
+</svg>

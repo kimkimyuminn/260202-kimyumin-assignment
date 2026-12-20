@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="개구리 아바타">
+  <circle cx="30" cy="27" r="20" fill="#6dbd7c"/><circle cx="70" cy="27" r="20" fill="#6dbd7c"/>
+  <ellipse cx="50" cy="59" rx="43" ry="35" fill="#83d38a"/>
+  <circle cx="34" cy="29" r="7" fill="#fff"/><circle cx="66" cy="29" r="7" fill="#fff"/>
+  <circle cx="34" cy="30" r="3"/><circle cx="66" cy="30" r="3"/>
+  <path d="M32 63q18 17 36 0" fill="none" stroke="#36744b" stroke-width="4" stroke-linecap="round"/>
+</svg>

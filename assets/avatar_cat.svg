@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="고양이 아바타">
+  <path d="M15 49 19 13l29 20 33-20 4 38q3 39-35 42Q12 91 15 49Z" fill="#f4bd69"/>
+  <circle cx="38" cy="53" r="4"/><circle cx="63" cy="53" r="4"/><path d="m47 64 5 0-2 4z" fill="#da7d83"/>
+  <path d="M48 69q4 5 8 0M18 64 4 61m15 9L5 74m77-10 14-3m-14 9 14 4" fill="none" stroke="#704d3f" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

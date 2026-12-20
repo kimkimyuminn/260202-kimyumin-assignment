@@ -150,6 +150,15 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
+# Streamlit secrets and local-only settings
+.streamlit/secrets.toml
+.streamlit/credentials.toml
+
+# Test and editor artifacts
+.pytest_cache/
+.ruff_cache/
+.vscode/
+
 # pytype static type analyzer
 .pytype/
 

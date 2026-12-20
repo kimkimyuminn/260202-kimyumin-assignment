@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { margin: 0; font-family: sans-serif; color: #263648; }
+    main { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px; }
+    svg { width: min(78vw, 310px); height: min(78vw, 310px); touch-action: manipulation; }
+    .piece { stroke: #705c9e; stroke-width: 2; cursor: pointer; }
+    button { min-height: 48px; border: 0; border-radius: 14px; padding: 10px 20px;
+      background: #e8defc; color: #38285c; font-size: 19px; font-weight: 700; }
+    p { margin: 0; font-size: 18px; }
+  </style>
+</head>
+<body>
+<main>
+  <p id="count" aria-live="polite"></p>
+  <svg id="wheel" viewBox="0 0 220 220" role="group" aria-label="똑같이 나눈 원"></svg>
+  <button id="clear" type="button">모두 지우기</button>
+</main>
+<script>
+(() => {
+  let parts = 4;
+  let filled = [];
+  const wheel = document.getElementById("wheel");
+  function send() {
+    window.parent.postMessage({isStreamlitMessage: true, type: "streamlit:setComponentValue",
+      value: {filled: [...filled]}}, "*");
+  }
+  function draw() {
+    wheel.replaceChildren();
+    const center = 110, radius = 98;
+    for (let i = 0; i < parts; i += 1) {
+      const start = -Math.PI / 2 + (2 * Math.PI * i) / parts;
+      const end = -Math.PI / 2 + (2 * Math.PI * (i + 1)) / parts;
+      const x1 = center + radius * Math.cos(start), y1 = center + radius * Math.sin(start);
+      const x2 = center + radius * Math.cos(end), y2 = center + radius * Math.sin(end);
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${center} ${center} L ${x1} ${y1} A ${radius} ${radius} 0 ${parts > 2 ? 1 : 0} 1 ${x2} ${y2} Z`);
+      path.setAttribute("class", "piece");
+      path.setAttribute("fill", filled.includes(i) ? "#ffbd69" : "#fff8e9");
+      path.setAttribute("aria-label", `${i + 1}번째 조각 ${filled.includes(i) ? "칠해짐" : "비어 있음"}`);
+      path.addEventListener("click", () => {
+        filled = filled.includes(i) ? filled.filter((item) => item !== i) : [...filled, i].sort((a, b) => a - b);
+        draw(); send();
+      });
+      wheel.appendChild(path);
+    }
+    document.getElementById("count").textContent = `칠한 조각 ${filled.length}개 / 모두 ${parts}개`;
+  }
+  document.getElementById("clear").addEventListener("click", () => { filled = []; draw(); send(); });
+  window.addEventListener("message", (event) => {
+    if (event.data.type === "streamlit:render") {
+      const args = event.data.args || {};
+      parts = Math.max(2, Math.min(12, Number(args.parts) || 4));
+      filled = (args.filled || []).filter((n) => Number.isInteger(n) && n >= 0 && n < parts);
+      draw();
+      window.parent.postMessage({isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: 410}, "*");
+    }
+  });
+  window.parent.postMessage({isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1}, "*");
+})();
+</script>
+</body>
+</html>
