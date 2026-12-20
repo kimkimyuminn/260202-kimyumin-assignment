@@ -4,7 +4,7 @@ from fractions import Fraction
 from typing import Any
 
 MIN_DENOMINATOR = 2
-MAX_DENOMINATOR = 12
+MAX_DENOMINATOR = 10
 
 
 def fraction_value(value: dict[str, Any]) -> Fraction:
@@ -16,7 +16,7 @@ def fraction_value(value: dict[str, Any]) -> Fraction:
     if not isinstance(denominator, int) or isinstance(denominator, bool):
         raise ValueError("분모는 정수여야 해요.")
     if not MIN_DENOMINATOR <= denominator <= MAX_DENOMINATOR:
-        raise ValueError("분모는 2부터 12까지 쓸 수 있어요.")
+        raise ValueError("분모는 2부터 10까지 쓸 수 있어요.")
     if numerator < 0:
         raise ValueError("분자는 0보다 작을 수 없어요.")
     return Fraction(numerator, denominator)
@@ -33,7 +33,13 @@ def is_allowed_problem(problem: Any) -> tuple[bool, str]:
     problem_type = problem.get("type")
     if problem_type in {"add", "subtract", "multiply", "divide", "reduce", "common_denominator"}:
         return False, "분수의 계산, 약분, 통분은 아직 다루지 않아요."
-    if problem_type not in {"identify", "represent", "count", "group", "convert", "compare"}:
+    if problem_type not in {
+        "identify", "represent", "count", "group", "convert", "compare",
+        "read_picture", "color_it", "read_aloud", "same_whole_diff_shape",
+        "equal_check", "friend_order", "count_to_fraction",
+        "fraction_to_count", "how_many_for_whole", "build_it",
+        "unit_or_not", "friend_recipe",
+    }:
         return False, "아직 준비되지 않은 문제 형식이에요."
 
     raw_fractions = problem.get("fractions", [])

@@ -17,6 +17,18 @@ MISCONCEPTIONS = {
         "description": "수직선의 칸 수 대신 눈금 수를 셈",
         "activity": "0과 1 사이에 생긴 칸을 세어 분모를 찾아봐요.",
     },
+    "SWAP_NUM_DEN": {
+        "description": "분자와 분모의 자리를 서로 바꿈",
+        "activity": "그림에서 칠한 조각과 전체 조각을 따로 세어 분자와 분모를 확인해요.",
+    },
+    "NUM_AS_PARTS": {
+        "description": "분자를 전체 조각 수로, 분모를 단위분수 개수로 읽음",
+        "activity": "1/n 조각이 몇 개 모였는지 먼저 세고 분자에 놓아요.",
+    },
+    "UNIT_FRACTION_MISREAD": {
+        "description": "분자가 1이 아닌 분수도 단위분수로 고름",
+        "activity": "분자가 1인 분수만 단위분수인지 확인해요.",
+    },
 }
 
 

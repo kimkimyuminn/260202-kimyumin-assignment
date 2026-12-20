@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>body{margin:0;font-family:sans-serif;color:#55364c}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px}.panel{background:#fff;border:2px solid #f3bacb;border-radius:18px;text-align:center;padding:10px}.cell{width:58px;height:58px;margin:4px;border-radius:12px;border:3px solid #d98aa8;background:#fff8ed;font-size:24px;touch-action:manipulation}.placed{background:#f4a6bd}.box{display:flex;flex-wrap:wrap;justify-content:center}svg{width:min(38vw,300px);height:min(38vw,300px)}.fraction{display:inline-grid}.fraction span{display:block;min-width:56px}.fraction .top{border-bottom:3px solid #55364c}@media(max-width:700px){.grid{grid-template-columns:1fr}.cell{width:64px;height:64px}svg{width:min(80vw,300px);height:min(80vw,300px)}} </style>
+</head>
+<body>
+<main class="grid">
+  <section class="panel"><b>케이크 틀</b><div id="cake" class="box"></div></section>
+  <section class="panel"><b>1/n 조각 상자</b><div id="blocks" class="box"></div></section>
+  <section class="panel"><b>수직선</b><svg id="line" viewBox="0 0 220 100"></svg></section>
+  <section class="panel"><b>숫자</b><div id="number"></div></section>
+</main>
+<script>
+(()=>{
+let n=4,placed=0,stage=1;const ns="http://www.w3.org/2000/svg";
+function el(name,a={}){const e=document.createElementNS(ns,name);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));return e}
+function send(){window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setComponentValue",value:{n,placed}},"*")}
+function setPlaced(k){placed=Math.max(0,Math.min(n,k));draw();send()}
+function draw(){
+ const cake=document.getElementById("cake"),blocks=document.getElementById("blocks");cake.replaceChildren();blocks.replaceChildren();
+ for(let i=0;i<n;i++){const c=document.createElement("button");c.type="button";c.className="cell"+(i<placed?" placed":"");c.textContent=i<placed?"🍰":"";c.setAttribute("aria-label",`틀 칸 ${i+1}`);c.onclick=()=>setPlaced(i<placed?i:i+1);cake.appendChild(c)}
+ for(let i=0;i<n;i++){const b=document.createElement("button");b.type="button";b.className="cell"+(i<placed?" placed":"");b.textContent=i<placed?"1/n":"올리기";b.setAttribute("aria-label",`${i+1}번째 조각`);b.onclick=()=>setPlaced(i<placed?i:i+1);blocks.appendChild(b)}
+ const svg=document.getElementById("line");svg.replaceChildren();const l=10,r=210,y=70;svg.appendChild(el("line",{x1:l,y1:y,x2:r,y2:y,stroke:"#55364c","stroke-width":"4"}));
+ for(let i=0;i<=n;i++){const x=l+(r-l)*i/n;svg.appendChild(el("line",{x1:x,y1:y-10,x2:x,y2:y+10,stroke:i<=placed?"#e88aa8":"#55364c","stroke-width":"3"}))}
+ let numberHtml=`<div>${placed===n?"전체 케이크(1)가 완성!":""}</div>`;
+ if(stage>=1) numberHtml+=`<div>1/${n} 조각 ${placed}개</div>`;
+ if(stage>=2) numberHtml+=`<div>${n}분의 ${placed}</div>`;
+ if(stage>=3) numberHtml+=`<div class="fraction"><span class="top">${placed}</span><span>${n}</span></div>`;
+ const num=document.getElementById("number");num.innerHTML=numberHtml;
+}
+window.addEventListener("message",event=>{if(event.data.type==="streamlit:render"){const a=event.data.args||{};n=Math.max(2,Math.min(10,Number(a.n)||4));placed=Math.max(0,Math.min(n,Number(a.placed)||0));stage=Math.max(1,Math.min(3,Number(a.stage)||1));draw();window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setFrameHeight",height:660},"*")}});
+window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:componentReady",apiVersion:1},"*");
+})();
+</script>
+</body>
+</html>

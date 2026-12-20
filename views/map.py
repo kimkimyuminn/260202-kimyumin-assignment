@@ -20,7 +20,8 @@ def render_map(repo) -> None:
         room = room_cls()
         with cards[index % 2]:
             is_sample = room.meta["id"] == "sample_room"
-            opened = is_sample or room.meta["id"] in open_rooms
+            implemented = room.meta["id"] in {"sample_room", "fraction_workshop", "unit_fraction_shop"}
+            opened = is_sample or (implemented and room.meta["id"] in open_rooms)
             lock = "" if opened else " 🔒"
             st.markdown(f"### {room.meta['theme']} {room.meta['name']}{lock}")
             st.caption(room.meta["summary"])

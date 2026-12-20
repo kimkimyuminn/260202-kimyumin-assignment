@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{margin:0;font-family:sans-serif;color:#40291f}
+    main{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr);gap:14px;padding:8px}
+    .panel{border:2px solid #ffd0a1;border-radius:18px;background:#fffaf3;padding:10px;text-align:center}
+    svg{width:min(38vw,310px);height:min(38vw,310px);touch-action:manipulation}
+    .piece{stroke:#7c3f2a;stroke-width:2;cursor:pointer}
+    button{min-height:48px;border-radius:14px;border:0;background:#fff1dc;font-weight:700}
+    #number{font-size:34px;line-height:1}
+    .fraction{display:inline-grid;grid-template-columns:auto;vertical-align:middle}
+    .fraction span{display:block;min-width:60px}
+    .fraction .top{border-bottom:3px solid #40291f}
+    @media(max-width:700px){main{grid-template-columns:1fr}.panel{min-height:220px}svg{width:min(78vw,310px);height:min(78vw,310px)}}
+  </style>
+</head>
+<body>
+<main>
+  <section class="panel"><b>그림</b><p id="count"></p><svg id="shape" viewBox="0 0 220 220"></svg></section>
+  <section class="panel"><b>수직선</b><svg id="line" viewBox="0 0 220 100"></svg></section>
+</main>
+<section class="panel" style="margin:8px"><b>숫자</b><div id="number"></div></section>
+<script>
+(()=>{
+let shape="circle",parts=4,filled=[];
+const ns="http://www.w3.org/2000/svg";
+function el(name,attrs={}){const node=document.createElementNS(ns,name);Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,v));return node}
+function send(){window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setComponentValue",value:{shape,parts,filled:[...filled]}},"*")}
+function toggle(i){filled=filled.includes(i)?filled.filter(v=>v!==i):[...filled,i].sort((a,b)=>a-b);draw();send()}
+function drawShape(){
+ const svg=document.getElementById("shape");svg.replaceChildren();
+ if(shape==="circle"){
+  for(let i=0;i<parts;i++){const a=-Math.PI/2+2*Math.PI*i/parts,b=a+2*Math.PI/parts,c=110,r=96,x1=c+r*Math.cos(a),y1=c+r*Math.sin(a),x2=c+r*Math.cos(b),y2=c+r*Math.sin(b);
+   const p=el("path",{d:`M110 110 L${x1} ${y1} A${r} ${r} 0 ${2*Math.PI/parts>Math.PI?"1":"0"} 1 ${x2} ${y2} Z`,class:"piece"});
+   p.setAttribute("fill",filled.includes(i)?("#e97b35"):"#fff7d9");p.setAttribute("aria-label",`${i+1}번째 조각`);
+   if(filled.includes(i)){const patt=el("path",{d:`M${c+r*Math.cos(a)} ${c+r*Math.sin(a)} L110 110 Z`,stroke:"#fff","stroke-width":"4"});p.appendChild(patt)}
+   p.onclick=()=>toggle(i);svg.appendChild(p)}}else{
+  for(let i=0;i<parts;i++){
+   let p;
+   if(shape==="rectangle"){p=el("rect",{x:10+i*(200/parts),y:35,width:200/parts,height:150,class:"piece"})}
+   else if(shape==="hexagon"){const cx=110,cy=110,r=96,a=-Math.PI/2+2*Math.PI*i/parts,b=a+2*Math.PI/parts,x1=cx+r*Math.cos(a),y1=cy+r*Math.sin(a),x2=cx+r*Math.cos(b),y2=cy+r*Math.sin(b);p=el("path",{d:`M110 110 L${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2} Z`,class:"piece"})}
+   else{p=el("rect",{x:10+i*(200/parts),y:35,width:200/parts,height:150,class:"piece"})}
+   p.setAttribute("fill",filled.includes(i)?"#e97b35":"#fff7d9");p.onclick=()=>toggle(i);svg.appendChild(p)}
+ }
+ document.getElementById("count").textContent=`칠한 조각 ${filled.length}개 / 모두 ${parts}개`;
+}
+function drawLine(){
+ const svg=document.getElementById("line");svg.replaceChildren();const left=10,right=210,base=70;
+ svg.appendChild(el("line",{x1:left,y1:base,x2:right,y2:base,stroke:"#40291f","stroke-width":"4"}));
+ svg.appendChild(el("circle",{cx:left,cy:base,r:5,fill:"#40291f"}));svg.appendChild(el("circle",{cx:right,cy:base,r:5,fill:"#40291f"}));
+ for(let i=0;i<=parts;i++){const x=left+(right-left)*i/parts;svg.appendChild(el("line",{x1:x,y1:base-10,x2:x,y2:base+10,stroke:i<=filled.length?"#e97b35":"#40291f","stroke-width":"3"}))}
+}
+let stage=1;
+function draw(){drawShape();drawLine();const n=filled.length;let text=`<div>전체를 ${parts}로 똑같이 나눈 것 중 ${n}</div>`;
+if(stage>=2) text+=`<div>${parts}분의 ${n}</div>`;
+if(stage>=3) text+=`<div class="fraction"><span class="top">${n}</span><span>${parts}</span></div>`;
+document.getElementById("number").innerHTML=text}
+window.addEventListener("message",event=>{if(event.data.type==="streamlit:render"){const a=event.data.args||{};shape=["circle","rectangle","star","hexagon"].includes(a.shape)?a.shape:"circle";parts=Math.max(2,Math.min(10,Number(a.parts)||4));filled=(a.filled||[]).filter(n=>Number.isInteger(n)&&n>=0&&n<parts);stage=Math.max(1,Math.min(3,Number(a.stage)||1));draw();window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setFrameHeight",height:760},"*")}});
+window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:componentReady",apiVersion:1},"*");
+})();
+</script>
+</body>
+</html>

@@ -1,9 +1,11 @@
 """방 ID와 화면 모듈을 연결합니다."""
 
 from rooms.sample_room import SampleRoom
+from rooms.fraction_workshop import FractionWorkshop
+from rooms.unit_fraction_shop import UnitFractionShop
 from rooms.placeholders import (
-    CompareArena, DetectiveSquad, FractionWorkshop, NumberlineTown,
-    SharingWorkshop, TransformFactory, UnitFractionShop,
+    CompareArena, DetectiveSquad, NumberlineTown,
+    SharingWorkshop, TransformFactory,
 )
 
 ROOM_CLASSES = [

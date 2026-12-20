@@ -48,6 +48,26 @@ def validate_creation(data: Any, student_id: str, class_code: str) -> tuple[bool
                 or any(type(piece) is not int or piece < 0 or piece >= parts for piece in filled)
                 or len(set(filled)) != len(filled)):
             return False, "칠한 조각을 다시 확인해 주세요."
+    elif room_id == "fraction_workshop":
+        whole = payload.get("whole")
+        filled = payload.get("filled")
+        if not isinstance(whole, dict) or whole.get("shape") not in {"circle", "rectangle", "star", "hexagon"}:
+            return False, "지원하는 모양을 골라 주세요."
+        parts = whole.get("parts")
+        if type(parts) is not int or not 2 <= parts <= 10:
+            return False, "조각 수는 2부터 10까지예요."
+        if not isinstance(filled, list) or not 1 <= len(filled) <= parts:
+            return False, "1개 이상 전체 조각 수 이하로 칠해 주세요."
+        if (any(type(piece) is not int or piece < 0 or piece >= parts for piece in filled)
+                or len(set(filled)) != len(filled)):
+            return False, "칠한 조각을 다시 확인해 주세요."
+    elif room_id == "unit_fraction_shop":
+        n = payload.get("n")
+        k = payload.get("k")
+        if type(n) is not int or not 2 <= n <= 10:
+            return False, "n은 2부터 10까지예요."
+        if type(k) is not int or not 1 <= k <= n:
+            return False, "올릴 조각 수는 1개 이상 전체 조각 수 이하예요."
     if data.get("author_student_id") != student_id or data.get("class_code") != class_code:
         return False, "작품을 만든 친구 정보가 맞지 않아요."
     return True, "저장할 수 있어요."

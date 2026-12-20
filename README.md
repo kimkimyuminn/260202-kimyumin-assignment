@@ -71,6 +71,15 @@ teacher_password = "안전한-교사-비밀번호"
 - 검증용 방에서 컴포넌트 조작 → Python 숫자 표시 → 작품 저장 → 저장 작품 풀이 → 활동 기록
 - Supabase SQL, 개발용 메모리 저장소, 분수 범위 검사, 오개념 코드, 단위 테스트
 
+## 방 2·3 고정 문제 JSON
+
+- `data/problems/fraction_workshop.json`
+- `data/problems/unit_fraction_shop.json`
+- 각 항목은 `id`, `type`, `difficulty`, `parts/n`, `filled/k`, `shape`(방 2만),
+  `fractions` 배열을 사용합니다.
+- 분모는 2~10만 허용하고 덧셈·뺄셈식은 문제에 넣지 않습니다.
+- 교사가 문제를 추가할 때 위 형식을 유지하고 분수 생성 범위를 넘지 않게 확인합니다.
+
 ## 알려진 한계와 다음 단계
 
 - 검증용 방 외 7개 방의 학습 콘텐츠, 실제 추론 기반 오개념 진단, 학생 작품 광장과 친구

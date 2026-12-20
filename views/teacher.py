@@ -8,6 +8,7 @@ import streamlit as st
 
 from db.client import generate_class_code
 from rooms.registry import ROOM_CLASSES
+from core.misconceptions import MISCONCEPTIONS
 
 
 def render_teacher(repo) -> None:
@@ -40,7 +41,10 @@ def render_teacher(repo) -> None:
     classroom = repo.get_class(code)
     st.subheader(f"반 코드: `{code}`")
     st.caption("학생에게 이 코드를 알려 주세요. 이름 대신 번호로 활동해요.")
-    room_names = {room().meta["id"]: room().meta["name"] for room in ROOM_CLASSES}
+    room_names = {
+        room().meta["id"]: room().meta["name"] for room in ROOM_CLASSES
+        if room().meta["id"] in {"fraction_workshop", "unit_fraction_shop"}
+    }
     defaults = [rid for rid in room_names if rid in set(classroom.get("open_rooms", []))]
     selected = st.multiselect("열어 둘 방", list(room_names), default=defaults,
                               format_func=lambda room_id: room_names[room_id])
@@ -62,8 +66,7 @@ def _create_class(repo) -> None:
         if st.button("반 만들기"):
             try:
                 code = generate_class_code(repo)
-                default_rooms = [room().meta["id"] for room in ROOM_CLASSES
-                                 if room().meta["id"] != "sample_room"]
+                default_rooms = []
                 repo.create_class(code, int(count))
                 repo.set_open_rooms(code, default_rooms)
                 st.session_state.teacher_class_code = code
@@ -101,7 +104,10 @@ def _dashboard(repo, code: str) -> None:
         st.error("기록을 가져오지 못했어요. 잠시 뒤 다시 열어 주세요.")
         return
 
-    rooms = [room() for room in ROOM_CLASSES if room().meta["id"] == "sample_room"]
+    rooms = [
+        room() for room in ROOM_CLASSES
+        if room().meta["id"] in {"sample_room", "fraction_workshop", "unit_fraction_shop"}
+    ]
     if not logs:
         st.info("아직 기록이 없어요. 샘플 방에서 작품을 풀면 여기에 보여요.")
     summary = defaultdict(lambda: {"tries": 0, "correct": 0, "hints": 0})
@@ -140,7 +146,20 @@ def _dashboard(repo, code: str) -> None:
             tags = {tag: count for (number, tag), count in student_tags.items() if number == chosen}
             st.write("살펴볼 태그", tags or "아직 없어요.")
 
-    st.write("방별 살펴볼 태그", dict(room_tags) or "아직 없어요.")
+    room_tag_table = []
+    for (room_id, tag), count in room_tags.items():
+        room_name = room_names.get(room_id, room_id)
+        record = MISCONCEPTIONS.get(tag, {})
+        room_tag_table.append({
+            "방": room_name,
+            "오개념 코드": tag,
+            "한국어 설명": record.get("description", "등록된 설명이 없어요."),
+            "탐구 활동": record.get("activity", ""),
+            "빈도": count,
+        })
+    st.write("방별 오개념")
+    st.dataframe(room_tag_table or [{"방": "-", "오개념 코드": "-", "한국어 설명": "아직 없어요.", "탐구 활동": "-", "빈도": 0}],
+                 use_container_width=True, hide_index=True)
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=["번호", *(
         f"{room.meta['name']} 정답률" for room in rooms)])
