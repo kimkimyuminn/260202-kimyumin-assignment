@@ -15,7 +15,7 @@ apply_style()
 
 repo = get_repository()
 if is_memory_mode():
-    st.warning("개발용 메모리 모드예요. 새로고침하거나 앱이 다시 켜지면 기록이 사라져요.")
+    st.warning("임시 저장 모드: 새로고침하면 기록이 사라져요")
 
 if "page" not in st.session_state:
     st.session_state.page = "login"
@@ -35,7 +35,8 @@ with st.sidebar:
             st.rerun()
     if not st.session_state.get("student"):
         st.divider()
-        if st.button("교사 도구", use_container_width=True):
+        st.caption("관리자")
+        if st.button("교사 도구", use_container_width=False):
             st.session_state.page = "teacher"
             st.rerun()
 

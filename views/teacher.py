@@ -11,21 +11,45 @@ from rooms.registry import ROOM_CLASSES
 from core.misconceptions import MISCONCEPTIONS
 
 
+def get_teacher_password_status(secrets_obj, entered_password: str) -> str:
+    try:
+        expected = secrets_obj.get("teacher_password")
+    except (FileNotFoundError, AttributeError, KeyError):
+        expected = None
+    if not isinstance(expected, str) or not expected.strip():
+        return "missing"
+    if entered_password == expected:
+        return "ok"
+    return "wrong"
+
+
 def render_teacher(repo) -> None:
+    if st.button("학생 화면으로 돌아가기", key="teacher_to_student", use_container_width=False):
+        st.session_state.pop("teacher_ok", None)
+        st.session_state.pop("pending_signup", None)
+        st.session_state.page = "login" if not st.session_state.get("student") else "map"
+        st.rerun()
+
     st.title("🍎 선생님 도구")
     if not st.session_state.get("teacher_ok"):
         st.write("선생님 비밀번호를 넣어 주세요.")
         password = st.text_input("선생님 비밀번호", type="password")
         if st.button("확인"):
             try:
-                expected = st.secrets.get("teacher_password")
-            except (FileNotFoundError, AttributeError):
-                expected = None
-            if expected and password == expected:
+                status = get_teacher_password_status(st.secrets, password)
+            except Exception:
+                status = "missing"
+            if status == "missing":
+                st.error(
+                    "관리자 설정이 필요해요\n"
+                    "필요한 키: `teacher_password`\n"
+                    "설정 위치: `.streamlit/secrets.toml` 또는 Streamlit Community Cloud의 Secrets"
+                )
+            elif status == "ok":
                 st.session_state.teacher_ok = True
                 st.rerun()
             else:
-                st.error("비밀번호를 확인해 주세요. 설정 파일에 비밀번호가 있는지도 살펴봐요.")
+                st.error("비밀번호가 틀렸어요.")
         return
 
     st.success("선생님으로 들어왔어요.")
