@@ -6,6 +6,7 @@ import streamlit as st
 
 from core.activity import record_activity
 from core.share_code import encode_share_code, decode_share_code
+from core.models import validate_creation
 
 
 def test_activity_record_is_added_to_session(monkeypatch):
@@ -39,3 +40,21 @@ def test_app_has_no_secrets_or_database_references():
     app_text = Path("app.py").read_text(encoding="utf-8")
     assert "st.secrets" not in app_text
     assert "db.client" not in app_text
+
+
+def test_share_code_rejects_fraction_workshop_out_of_range():
+    data = {
+        "schema_version": 1, "room": "fraction_workshop", "title": "범위 밖",
+        "payload": {"whole": {"shape": "circle", "parts": 11}, "filled": [0]},
+    }
+    valid, _ = validate_creation(data)
+    assert not valid
+
+
+def test_share_code_rejects_unit_shop_out_of_range():
+    data = {
+        "schema_version": 1, "room": "unit_fraction_shop", "title": "범위 밖",
+        "payload": {"n": 8, "k": 9},
+    }
+    valid, _ = validate_creation(data)
+    assert not valid

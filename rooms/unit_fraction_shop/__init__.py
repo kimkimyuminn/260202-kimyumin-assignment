@@ -9,6 +9,7 @@ from components.unit_block_board import unit_block_board
 from core.models import validate_creation
 from core.activity import record_activity
 from core.share_code import encode_share_code, decode_share_code
+from core.curriculum import is_allowed_problem
 from rooms.base import Room
 from rooms.unit_fraction_shop.problems import (
     generate_problem,
@@ -108,8 +109,45 @@ class UnitFractionShop(Room):
                 st.warning(reason)
                 return
             code = encode_share_code(data)
+            if "unit_artworks" not in st.session_state:
+                st.session_state.unit_artworks = []
+            st.session_state.unit_artworks = [
+                item for item in st.session_state.unit_artworks
+                if item["title"] != data["title"]
+            ] + [data]
+            record_activity(
+                room=self.meta["id"], mode="create",
+                problem_id=None, submitted_answer=data["payload"],
+                is_correct=True,
+            )
             st.success("레시피 공유 코드를 만들었어요!")
             st.code(code)
+        artworks = st.session_state.get("unit_artworks", [])
+        if artworks:
+            chosen = st.selectbox(
+                "내 레시피",
+                range(len(artworks)),
+                format_func=lambda index: artworks[index]["title"],
+                key="unit_artwork_choice",
+            )
+            if st.button("이 레시피 풀어 보기", use_container_width=True):
+                artwork = artworks[chosen]
+                payload = artwork["payload"]
+                artwork_problem = {
+                    "id": f"friend-{payload['n']}-{payload['k']}",
+                    "type": "friend_recipe",
+                    "difficulty": "easy",
+                    "n": payload["n"],
+                    "k": payload["k"],
+                    "fractions": [{"numerator": payload["k"], "denominator": payload["n"]}],
+                }
+                allowed, reason = is_allowed_problem(artwork_problem)
+                if not allowed:
+                    st.warning(reason)
+                    return
+                st.session_state.unit_problem = artwork_problem
+                st.session_state[f"mode_{self.meta['id']}"] = "풀기"
+                st.rerun()
 
     def render_solve(self, repo):
         difficulty = self._difficulty()
@@ -118,7 +156,7 @@ class UnitFractionShop(Room):
             pool = [p for p in fixed if p["difficulty"] in {
                 "easy": ["easy"], "medium": ["easy", "medium"],
                 "hard": ["medium", "hard"],
-            }[difficulty]]
+            }[difficulty] and is_allowed_problem(p)[0]]
             st.session_state.unit_problem = random.choice(pool or fixed or [generate_problem(difficulty)])
         problem = st.session_state.unit_problem
         kind = problem["type"]
@@ -135,12 +173,34 @@ class UnitFractionShop(Room):
         st.write(prompts[kind])
         answer: dict = {}
         if kind == "count_to_fraction":
-            answer["numerator"] = st.number_input("분자", 0, n, 0, 1, key="unit_num")
-            answer["denominator"] = st.number_input("분모", 2, 10, n, 1, key="unit_den")
+            if "unit_num" not in st.session_state:
+                st.session_state.unit_num = 0
+            if "unit_den" not in st.session_state:
+                st.session_state.unit_den = n
+            left, middle, right = st.columns(3)
+            with left:
+                if st.button("분자 -", key="unit_num_minus", use_container_width=True):
+                    st.session_state.unit_num = max(0, st.session_state.unit_num - 1)
+            with middle:
+                st.markdown(f"### 분자 {st.session_state.unit_num}")
+            with right:
+                if st.button("분자 +", key="unit_num_plus", use_container_width=True):
+                    st.session_state.unit_num = min(10, st.session_state.unit_num + 1)
+            answer["numerator"] = st.session_state.unit_num
+            dl, dm, dr = st.columns(3)
+            with dl:
+                if st.button("분모 -", key="unit_den_minus", use_container_width=True):
+                    st.session_state.unit_den = max(2, st.session_state.unit_den - 1)
+            with dm:
+                st.markdown(f"### 분모 {st.session_state.unit_den}")
+            with dr:
+                if st.button("분모 +", key="unit_den_plus", use_container_width=True):
+                    st.session_state.unit_den = min(10, st.session_state.unit_den + 1)
+            answer["denominator"] = st.session_state.unit_den
         elif kind in {"fraction_to_count", "how_many_for_whole"}:
             answer["count"] = st.number_input("개수", 1, 10, 1, 1, key="unit_count")
         elif kind == "build_it":
-            result = unit_block_board(n, k, key=f"unit_answer_{problem['id']}")
+            result = unit_block_board(n, 0, key=f"unit_answer_{problem['id']}")
             answer["placed"] = result.get("placed", k) if isinstance(result, dict) else k
         elif kind == "unit_or_not":
             cards = [f"1/{n}", f"{k}/{n}", f"1/{n + 1}" if n < 10 else f"{k - 1}/{n}"]
@@ -166,6 +226,10 @@ class UnitFractionShop(Room):
             answer["numerator"] = st.number_input("분자", 0, n, 0, 1, key="friend_unit_num")
             answer["denominator"] = st.number_input("분모", 2, 10, n, 1, key="friend_unit_den")
             problem = {**problem, "n": n, "k": k}
+            allowed, reason = is_allowed_problem(problem)
+            if not allowed:
+                st.warning(reason)
+                return
 
         if st.button("확인하기", use_container_width=True, key="unit_submit"):
             correct, tags = grade_unit(problem, answer)
@@ -178,10 +242,21 @@ class UnitFractionShop(Room):
             )
             if correct:
                 st.session_state.unit_attempt = 1
+                st.session_state.unit_hint_stage = 0
                 st.success("정답이에요!")
             else:
                 st.info("아깝다! 1/n 조각을 하나씩 세어 볼까요?")
                 st.session_state.unit_attempt = st.session_state.get("unit_attempt", 1) + 1
+                hint_stage = min(3, st.session_state.get("unit_hint_stage", 0) + 1)
+                st.session_state.unit_hint_stage = hint_stage
+                hints = max(hints, hint_stage)
+                if hint_stage == 1:
+                    st.write("1/n 조각은 몇 개 필요할까요?")
+                elif hint_stage == 2:
+                    st.write("아래 숫자 칸을 하나씩 올려 놓고 수직선에서 칸을 세어 보세요.")
+                else:
+                    st.write("풀이: 단위분수 조각을 세어 개수를 분자에 놓고 전체 조각 수를 분모에 놓아요.")
+                    st.session_state.pop("unit_problem", None)
             self._adjust(correct)
             if st.session_state.get("unit_fraction_streak", 0) <= -3:
                 if st.button("탐구 모드에서 같이 볼까요?", use_container_width=True):

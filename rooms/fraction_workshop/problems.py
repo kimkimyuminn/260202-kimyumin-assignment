@@ -55,6 +55,10 @@ def grade_fraction(problem: dict[str, Any], answer: dict[str, Any]) -> tuple[boo
         if not correct:
             if numerator == parts - filled and denominator == parts:
                 tags.append("COUNT_UNSHADED_AS_DENOM")
+            elif numerator == filled and denominator == parts - filled:
+                tags.append("COUNT_UNSHADED_AS_DENOM")
+            elif numerator == parts - filled and denominator == filled:
+                tags.append("COUNT_UNSHADED_AS_DENOM")
             elif numerator == parts and denominator == filled:
                 tags.append("SWAP_NUM_DEN")
     elif kind == "color_it":

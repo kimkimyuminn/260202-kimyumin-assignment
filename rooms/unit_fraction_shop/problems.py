@@ -52,6 +52,8 @@ def grade_unit(problem: dict[str, Any], answer: dict[str, Any]) -> tuple[bool, l
             tags.append("NUM_AS_PARTS")
     elif kind == "fraction_to_count":
         correct = answer.get("count") == k
+        if not correct and answer.get("count") == n + 1:
+            tags.append("NUMBERLINE_COUNT_MARKS")
     elif kind == "how_many_for_whole":
         correct = answer.get("count") == n
     elif kind == "build_it":

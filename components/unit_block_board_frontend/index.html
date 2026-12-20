@@ -13,14 +13,14 @@
 </main>
 <script>
 (()=>{
-let n=4,placed=0,stage=1;const ns="http://www.w3.org/2000/svg";
+let n=4,placed=0,stage=1,selected=false;const ns="http://www.w3.org/2000/svg";
 function el(name,a={}){const e=document.createElementNS(ns,name);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));return e}
 function send(){window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setComponentValue",value:{n,placed}},"*")}
 function setPlaced(k){placed=Math.max(0,Math.min(n,k));draw();send()}
 function draw(){
  const cake=document.getElementById("cake"),blocks=document.getElementById("blocks");cake.replaceChildren();blocks.replaceChildren();
- for(let i=0;i<n;i++){const c=document.createElement("button");c.type="button";c.className="cell"+(i<placed?" placed":"");c.textContent=i<placed?"🍰":"";c.setAttribute("aria-label",`틀 칸 ${i+1}`);c.onclick=()=>setPlaced(i<placed?i:i+1);cake.appendChild(c)}
- for(let i=0;i<n;i++){const b=document.createElement("button");b.type="button";b.className="cell"+(i<placed?" placed":"");b.textContent=i<placed?"1/n":"올리기";b.setAttribute("aria-label",`${i+1}번째 조각`);b.onclick=()=>setPlaced(i<placed?i:i+1);blocks.appendChild(b)}
+ for(let i=0;i<n;i++){const c=document.createElement("button");c.type="button";c.className="cell"+(i<placed?" placed":"");c.textContent=i<placed?"🍰":"";c.setAttribute("aria-label",`틀 칸 ${i+1}`);c.onclick=()=>{setPlaced(selected?i+1:(i<placed?i:i+1));selected=false};c.ondragover=(event)=>event.preventDefault();c.ondrop=(event)=>{event.preventDefault();setPlaced(i+1);selected=false};cake.appendChild(c)}
+ for(let i=0;i<n;i++){const b=document.createElement("button");b.type="button";b.className="cell"+(i<placed?" placed":"");b.textContent=i<placed?"1/n":"올리기";b.setAttribute("aria-label",`${i+1}번째 조각`);b.draggable=true;b.ondragstart=(event)=>{selected=true;event.dataTransfer.setData("text/plain",String(i+1))};b.onclick=()=>{selected=!selected;draw()};blocks.appendChild(b)}
  const svg=document.getElementById("line");svg.replaceChildren();const l=10,r=210,y=70;svg.appendChild(el("line",{x1:l,y1:y,x2:r,y2:y,stroke:"#55364c","stroke-width":"4"}));
  for(let i=0;i<=n;i++){const x=l+(r-l)*i/n;svg.appendChild(el("line",{x1:x,y1:y-10,x2:x,y2:y+10,stroke:i<=placed?"#e88aa8":"#55364c","stroke-width":"3"}))}
  let numberHtml=`<div>${placed===n?"전체 케이크(1)가 완성!":""}</div>`;

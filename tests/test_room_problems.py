@@ -62,6 +62,46 @@ def test_unit_unit_fraction_misread_tag():
     assert "UNIT_FRACTION_MISREAD" in tags
 
 
+@pytest.mark.parametrize("numerator,denominator,tag", [
+    (1, 4, "COUNT_UNSHADED_AS_DENOM"),
+    (3, 1, "COUNT_UNSHADED_AS_DENOM"),
+    (1, 3, "COUNT_UNSHADED_AS_DENOM"),
+])
+def test_fraction_unshaded_misconception_cases(numerator, denominator, tag):
+    problem = {"type": "read_picture", "parts": 4, "filled": 3,
+               "fractions": [{"numerator": 3, "denominator": 4}]}
+    correct, tags = grade_fraction(problem, {"numerator": numerator, "denominator": denominator})
+    assert not correct
+    assert tag in tags
+
+
+@pytest.mark.parametrize("kind,answer,expected", [
+    ("read_picture", {"numerator": 2, "denominator": 4}, True),
+    ("read_picture", {"numerator": 0, "denominator": 4}, False),
+    ("color_it", {"filled": [0, 1]}, True),
+    ("same_whole_diff_shape", {"filled": [0, 3]}, True),
+    ("read_aloud", {"choice": "4분의 1"}, False),
+    ("friend_order", {"numerator": 2, "denominator": 4}, True),
+])
+def test_fraction_more_correct_or_wrong_cases(kind, answer, expected):
+    problem = {"type": kind, "parts": 4, "filled": 2,
+               "shape": "circle", "fractions": [{"numerator": 2, "denominator": 4}]}
+    correct, _ = grade_fraction(problem, answer)
+    assert correct is expected
+
+
+@pytest.mark.parametrize("answer,expected", [
+    ({"numerator": 4, "denominator": 6}, True),
+    ({"numerator": 6, "denominator": 4}, False),
+    ({"numerator": 2, "denominator": 6}, False),
+])
+def test_unit_count_to_fraction_more_cases(answer, expected):
+    problem = {"type": "count_to_fraction", "n": 6, "k": 4,
+               "fractions": [{"numerator": 4, "denominator": 6}]}
+    correct, _ = grade_unit(problem, answer)
+    assert correct is expected
+
+
 def test_fraction_generated_200_allowed():
     for index in range(200):
         problem = generate_fraction(["easy", "medium", "hard"][index % 3], seed=index)

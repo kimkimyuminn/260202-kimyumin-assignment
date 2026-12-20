@@ -26,3 +26,12 @@ streamlit run app.py
 ```bash
 pytest -q
 ```
+
+## 고정 문제 JSON 스키마
+
+- 분수 공방: `data/problems/fraction_workshop.json`
+- 단위분수 가게: `data/problems/unit_fraction_shop.json`
+- 각 항목은 `id`, `type`, `difficulty`, `fractions`를 기본으로 합니다.
+- 분수 공방 항목에는 `parts`, `filled`, `shape`를 넣고 분모는 2~10입니다.
+- 단위분수 가게 항목에는 `n`, `k`를 넣고 2~10 범위의 `n`을 사용합니다.
+- 새 문제는 `is_allowed_problem()`을 통과해야 앱에서 출제됩니다.

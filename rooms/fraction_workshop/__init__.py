@@ -9,6 +9,7 @@ from components.fraction_board import fraction_board
 from core.models import validate_creation
 from core.activity import record_activity
 from core.share_code import encode_share_code, decode_share_code
+from core.curriculum import is_allowed_problem
 from rooms.base import Room
 from rooms.fraction_workshop.problems import (
     generate_problem,
@@ -157,8 +158,46 @@ class FractionWorkshop(Room):
                 st.warning(reason)
                 return
             code = encode_share_code(data)
+            if "fraction_artworks" not in st.session_state:
+                st.session_state.fraction_artworks = []
+            st.session_state.fraction_artworks = [
+                item for item in st.session_state.fraction_artworks
+                if item["title"] != data["title"]
+            ] + [data]
+            record_activity(
+                room=self.meta["id"], mode="create",
+                problem_id=None, submitted_answer=data["payload"],
+                is_correct=True,
+            )
             st.success("주문서 공유 코드를 만들었어요!")
             st.code(code)
+        artworks = st.session_state.get("fraction_artworks", [])
+        if artworks:
+            chosen = st.selectbox(
+                "내 작품",
+                range(len(artworks)),
+                format_func=lambda index: artworks[index]["title"],
+                key="fraction_artwork_choice",
+            )
+            if st.button("이 주문서 풀어 보기", use_container_width=True):
+                artwork = artworks[chosen]
+                payload = artwork["payload"]
+                artwork_problem = {
+                    "id": f"friend-{len(payload['filled'])}-{payload['whole']['parts']}",
+                    "type": "friend_order",
+                    "difficulty": "easy",
+                    "parts": payload["whole"]["parts"],
+                    "filled": len(payload["filled"]),
+                    "shape": payload["whole"]["shape"],
+                    "fractions": [{"numerator": len(payload["filled"]), "denominator": payload["whole"]["parts"]}],
+                }
+                allowed, reason = is_allowed_problem(artwork_problem)
+                if not allowed:
+                    st.warning(reason)
+                    return
+                st.session_state.fraction_problem = artwork_problem
+                st.session_state[f"mode_{self.meta['id']}"] = "풀기"
+                st.rerun()
 
     def render_solve(self, repo):
         difficulty = self._difficulty()
@@ -167,7 +206,7 @@ class FractionWorkshop(Room):
             pool = [p for p in fixed if p["difficulty"] in {
                 "easy": ["easy"], "medium": ["easy", "medium"],
                 "hard": ["medium", "hard"],
-            }[difficulty]]
+            }[difficulty] and is_allowed_problem(p)[0]]
             st.session_state.fraction_problem = random.choice(pool or fixed or [
                 generate_problem(difficulty)
             ])
@@ -202,13 +241,46 @@ class FractionWorkshop(Room):
             parts = int(payload["whole"]["parts"])
             filled = len(payload["filled"])
             problem = {**problem, "parts": parts, "filled": filled}
+            allowed, reason = is_allowed_problem(problem)
+            if not allowed:
+                st.warning(reason)
+                return
             st.write(f"그림에는 모두 {parts}조각이고 칠한 조각은 {filled}개예요.")
             numerator = st.number_input("분자", 0, parts, 0, 1, key="fw_friend_numerator")
             denominator = st.number_input("분모", 2, 10, parts, 1, key="fw_friend_denominator")
             answer = {"numerator": numerator, "denominator": denominator}
         elif kind == "read_picture":
-            numerator = st.number_input("분자", 0, 10, 0, 1, key="fw_numerator")
-            denominator = st.number_input("분모", 2, 10, 2, 1, key="fw_denominator")
+            fraction_board(
+                problem["shape"], problem["parts"],
+                list(range(problem["filled"])),
+                key=f"fw_read_picture_{problem['id']}",
+            )
+            if "fw_numerator" not in st.session_state:
+                st.session_state.fw_numerator = 0
+            if "fw_denominator" not in st.session_state:
+                st.session_state.fw_denominator = 2
+            st.markdown("분자")
+            n_minus, n_value, n_plus = st.columns(3)
+            with n_minus:
+                if st.button("분자 -", use_container_width=True):
+                    st.session_state.fw_numerator = max(0, st.session_state.fw_numerator - 1)
+            with n_value:
+                st.markdown(f"### {st.session_state.fw_numerator}")
+            with n_plus:
+                if st.button("분자 +", use_container_width=True):
+                    st.session_state.fw_numerator = min(10, st.session_state.fw_numerator + 1)
+            st.markdown("분모")
+            d_minus, d_value, d_plus = st.columns(3)
+            with d_minus:
+                if st.button("분모 -", use_container_width=True):
+                    st.session_state.fw_denominator = max(2, st.session_state.fw_denominator - 1)
+            with d_value:
+                st.markdown(f"### {st.session_state.fw_denominator}")
+            with d_plus:
+                if st.button("분모 +", use_container_width=True):
+                    st.session_state.fw_denominator = min(10, st.session_state.fw_denominator + 1)
+            numerator = st.session_state.fw_numerator
+            denominator = st.session_state.fw_denominator
             answer = {"numerator": numerator, "denominator": denominator}
         elif kind in {"color_it", "same_whole_diff_shape"}:
             pieces = fraction_board(problem["shape"], problem["parts"], [],
@@ -220,6 +292,15 @@ class FractionWorkshop(Room):
                        f"{problem['parts']}분의 {problem['parts'] - problem['filled']}"]
             answer = {"choice": st.radio("읽는 법", choices, horizontal=False)}
         elif kind == "equal_check":
+            st.markdown(
+                '<svg width="320" height="120" viewBox="0 0 320 120">'
+                '<rect x="10" y="20" width="300" height="80" rx="12" fill="#fff7d9" stroke="#7c3f2a" stroke-width="3"/>'
+                '<rect x="10" y="20" width="45" height="80" fill="#e97b35"/>'
+                '<rect x="55" y="20" width="70" height="80" fill="#fff7d9"/>'
+                '<rect x="125" y="20" width="185" height="80" fill="#e97b35"/>'
+                '</svg>',
+                unsafe_allow_html=True,
+            )
             answer = {"can_fraction": not st.radio(
                 "분수로 나타낼 수 있나요?",
                 ["네, 나타낼 수 있어요", "아니요, 조각 크기가 같지 않아요"],
@@ -236,10 +317,22 @@ class FractionWorkshop(Room):
             )
             if correct:
                 st.session_state.fraction_attempt = 1
+                st.session_state.fraction_hint_stage = 0
                 st.success("정답이에요!")
             else:
                 st.info("아깝다! 전체가 몇 조각인지 같이 세어 볼까요?")
                 st.session_state.fraction_attempt = st.session_state.get("fraction_attempt", 1) + 1
+                hint_stage = min(3, st.session_state.get("fraction_hint_stage", 0) + 1)
+                st.session_state.fraction_hint_stage = hint_stage
+                hints = max(hints, hint_stage)
+                if hint_stage == 1:
+                    st.write("전체 조각은 몇 개일까요? 칠한 조각은 몇 개일까요?")
+                elif hint_stage == 2:
+                    st.write("전체 조각에 1번부터 번호를 붙여 보고 칠한 조각과 비교해 보세요.")
+                    st.write(" ".join(str(index) for index in range(1, problem["parts"] + 1)))
+                else:
+                    st.write("풀이: 전체 조각 수를 분모에, 칠한 조각 수를 분자에 놓아요.")
+                    st.session_state.pop("fraction_problem", None)
                 if tags:
                     st.caption("힌트: 그림에서 칠한 조각과 전체 조각을 따로 세어 봐요.")
             self._adjust_difficulty(correct)

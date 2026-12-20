@@ -28,7 +28,7 @@ class SampleRoom(Room):
             st.session_state[parts_key] = 4
         if filled_key not in st.session_state:
             st.session_state[filled_key] = []
-        parts = st.select_slider("원을 몇 조각으로 나눌까?", options=list(range(2, 13)),
+        parts = st.select_slider("원을 몇 조각으로 나눌까?", options=list(range(2, 11)),
                                  key="sample_parts_control")
         st.session_state[parts_key] = parts
         result = fraction_canvas(parts, st.session_state[filled_key], key="sample_canvas")
